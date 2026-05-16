@@ -1,0 +1,9 @@
+services:
+  imap-migrator:
+    build: .
+    container_name: imap-migrator
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

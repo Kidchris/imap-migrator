@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>IMAP Migrator</title>
+<link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont/dist/tabler-icons.min.css">
+<style>
+  :root {
+    --bg: #0b0f17;
+    --bg-2: #141926;
+    --bg-3: #1a2030;
+    --bg-4: #222b3a;
+    --border: #222b3a;
+    --border-2: #2c3548;
+    --text: #e6e9f0;
+    --muted: #7c8398;
+    --muted-2: #98a0b3;
+    --accent: #6b7cff;
+    --accent-2: #4f7cff;
+    --accent-soft: rgba(107,124,255,0.12);
+    --accent-soft-2: rgba(107,124,255,0.22);
+    --green: #3fd97f;
+    --green-soft: rgba(63,217,127,0.14);
+    --red: #ff6b6b;
+    --red-soft: rgba(255,107,107,0.14);
+    --orange: #ffa552;
+    --orange-soft: rgba(255,165,82,0.14);
+    --blue: #5eb5ff;
+    --blue-soft: rgba(94,181,255,0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* SIDEBAR */
+  aside.sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--bg-2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .brand {
+    padding: 22px 20px 18px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .brand .brand-icon {
+    width: 38px; height: 38px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .brand .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .brand .brand-title { font-size: 16px; font-weight: 600; color: var(--text); }
+  .brand .brand-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  .nav-section { padding: 14px 12px 4px 12px; }
+  .nav-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--muted); padding: 6px 10px; font-weight: 600;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 12px; margin: 2px 0;
+    border-radius: 8px; cursor: pointer;
+    color: var(--muted-2);
+    font-size: 14px;
+    background: transparent;
+    border: none;
+    width: 100%;
+    text-align: left;
+    position: relative;
+    font-family: inherit;
+  }
+  .nav-item:hover { background: var(--bg-3); color: var(--text); }
+  .nav-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: -12px; top: 6px; bottom: 6px;
+    width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--accent);
+  }
+  .nav-item i { font-size: 18px; }
+
+  /* MAIN */
+  main.app-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .app-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .app-header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.2px; }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+
+  .pill {
+    padding: 4px 12px; border-radius: 999px; font-size: 12px;
+    background: var(--bg-3); border: 1px solid var(--border-2);
+    color: var(--muted-2);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill.ok { color: var(--green); border-color: rgba(63,217,127,0.35); background: var(--green-soft); }
+  .pill.bad { color: var(--red); border-color: rgba(255,107,107,0.35); background: var(--red-soft); }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  .app-content { padding: 24px 28px; flex: 1; }
+
+  /* PANELS */
+  .panel {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+    margin-bottom: 20px;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+    gap: 12px;
+  }
+  .panel-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .panel-head .panel-actions { display: flex; gap: 8px; align-items: center; }
+  .panel h2 { margin: 0 0 16px 0; font-size: 16px; font-weight: 600; }
+  .panel h3 { margin: 16px 0 10px 0; font-size: 14px; font-weight: 600; color: var(--muted-2); }
+
+  /* STAT CARDS */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .stat-card .stat-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--muted); font-weight: 600;
+  }
+  .stat-card .stat-value {
+    font-size: 30px; font-weight: 600; margin-top: 8px; line-height: 1;
+  }
+  .stat-card.green .stat-value { color: var(--green); }
+  .stat-card.blue .stat-value { color: var(--blue); }
+  .stat-card.red .stat-value { color: var(--red); }
+
+  /* SERVERS PREVIEW */
+  .servers-preview {
+    display: grid;
+    grid-template-columns: 1fr 40px 1fr;
+    align-items: center;
+    gap: 16px;
+  }
+  .server-block {
+    background: var(--bg-3);
+    border: 1px solid var(--border-2);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .server-block .sb-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--muted); font-weight: 600; margin-bottom: 12px;
+  }
+  .server-block .sb-row { display: flex; flex-direction: column; margin-bottom: 10px; }
+  .server-block .sb-row:last-child { margin-bottom: 0; }
+  .server-block .sb-key { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .server-block .sb-val {
+    background: var(--bg-2); border: 1px solid var(--border);
+    color: var(--text); padding: 7px 10px; border-radius: 6px;
+    font-size: 13px; font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
+  }
+  .arrow-between {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 22px;
+  }
+
+  /* FORM */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; margin-top: 12px; }
+  label:first-child { margin-top: 0; }
+  input[type=text], input[type=number], input[type=password], select, textarea {
+    width: 100%; background: var(--bg-3); border: 1px solid var(--border-2); color: var(--text);
+    padding: 9px 12px; border-radius: 6px; font-size: 14px; font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 80px; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+  .checkbox-row input { width: auto; }
+  .checkbox-row label { margin: 0; color: var(--text); font-size: 13px; }
+
+  /* BUTTONS */
+  button.btn, a.btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 9px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    line-height: 1;
+    transition: background 0.15s;
+  }
+  button.btn:hover, a.btn:hover { background: var(--accent-2); }
+  button.btn.secondary, a.btn.secondary {
+    background: var(--bg-3);
+    border: 1px solid var(--border-2);
+    color: var(--text);
+  }
+  button.btn.secondary:hover, a.btn.secondary:hover { background: var(--bg-4); }
+  button.btn.danger { background: var(--red); }
+  button.btn.danger:hover { background: #e85555; }
+  button.btn.green { background: var(--green); color: #062712; }
+  button.btn.green:hover { background: #35c570; }
+  button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.btn.small, a.btn.small { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+
+  /* TABS (sub-tabs in panels) */
+  .subtabs {
+    display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+  }
+  .subtab {
+    background: transparent; border: none; color: var(--muted);
+    padding: 10px 14px; cursor: pointer; font-size: 13px; font-family: inherit;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .subtab:hover { color: var(--text); }
+  .subtab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
+  .subtab .count {
+    color: var(--muted); font-size: 11px; margin-left: 4px;
+  }
+  .subtab.active .count { color: var(--accent); }
+
+  /* TABLES */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  th {
+    color: var(--muted); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.6px;
+  }
+  tbody tr { transition: background 0.1s; }
+  tbody tr:hover td { background: var(--bg-3); }
+  tbody tr:last-child td { border-bottom: none; }
+
+  /* BADGES */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 500;
+  }
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.waiting { background: var(--bg-3); color: var(--muted-2); border: 1px solid var(--border-2); }
+  .badge.running { background: var(--blue-soft); color: var(--blue); }
+  .badge.done { background: var(--green-soft); color: var(--green); }
+  .badge.error { background: var(--red-soft); color: var(--red); }
+
+  /* PROGRESS */
+  .progress-wrap { display: flex; align-items: center; gap: 10px; min-width: 180px; }
+  .progress {
+    flex: 1; height: 6px; background: var(--bg-4); border-radius: 4px; overflow: hidden;
+  }
+  .progress > div {
+    height: 100%; background: var(--accent); transition: width 0.3s; border-radius: 4px;
+  }
+  .progress.done > div { background: var(--green); }
+  .progress.error > div { background: var(--red); }
+  .progress-text { font-size: 11px; color: var(--muted); min-width: 90px; }
+
+  /* TOOLBAR */
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+  .toolbar input[type=text] { width: 280px; }
+
+  /* LOG VIEW */
+  .log-view {
+    background: #06080d; color: #cdd9e5; padding: 18px; border-radius: 8px;
+    font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
+    font-size: 12px; line-height: 1.6; max-height: 640px; overflow: auto;
+    white-space: pre-wrap; word-break: break-all;
+    border: 1px solid var(--border);
+  }
+  .log-view .err { color: var(--red); }
+  .log-view .ok { color: var(--green); }
+  .log-view .info { color: var(--blue); }
+
+  /* MISC */
+  .muted { color: var(--muted); }
+  .row-flex { display: flex; gap: 8px; align-items: center; }
+  .test-result { margin-top: 14px; padding: 12px 14px; border-radius: 8px; font-size: 13px; }
+  .test-result.ok { background: var(--green-soft); border: 1px solid rgba(63,217,127,0.3); }
+  .test-result.bad { background: var(--red-soft); border: 1px solid rgba(255,107,107,0.3); }
+  .hidden { display: none !important; }
+  .file-drop {
+    border: 2px dashed var(--border-2); border-radius: 10px; padding: 24px;
+    text-align: center; color: var(--muted); margin-top: 12px;
+  }
+  .file-drop input { margin-top: 10px; }
+  .help { color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.5; }
+  .truncate { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* MODAL */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(5,8,14,0.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; padding: 20px;
+  }
+  .modal {
+    background: var(--bg-2); border: 1px solid var(--border-2); border-radius: 12px;
+    padding: 24px; max-width: 520px; width: 100%;
+  }
+  .modal h2 { margin: 0 0 12px 0; font-size: 18px; }
+  .modal p { color: var(--muted-2); line-height: 1.6; margin: 8px 0; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+  /* PAGE TRANSITION */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ICON FALLBACK */
+  .ti { font-family: 'tabler-icons', sans-serif; }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-icon"><i class="ti ti-mail-forward"></i></div>
+    <div class="brand-text">
+      <span class="brand-title">IMAP Migrator</span>
+      <span class="brand-sub">v1.0 — imapsync</span>
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Migration</div>
+    <button class="nav-item active" data-page="dashboard">
+      <i class="ti ti-gauge"></i><span>Dashboard</span>
+    </button>
+    <button class="nav-item" data-page="servers">
+      <i class="ti ti-server"></i><span>Servers</span>
+    </button>
+    <button class="nav-item" data-page="accounts">
+      <i class="ti ti-users"></i><span>Accounts</span>
+    </button>
+    <button class="nav-item" data-page="run">
+      <i class="ti ti-player-play"></i><span>Run</span>
+    </button>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Results</div>
+    <button class="nav-item" data-page="logs">
+      <i class="ti ti-file-text"></i><span>Logs</span>
+    </button>
+    <button class="nav-item" data-page="report">
+      <i class="ti ti-chart-bar"></i><span>Report</span>
+    </button>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Tools</div>
+    <button class="nav-item" data-page="settings">
+      <i class="ti ti-settings"></i><span>Settings</span>
+    </button>
+  </div>
+</aside>
+
+<main class="app-main">
+  <div class="app-header">
+    <h1 id="page-title">Dashboard</h1>
+    <div class="header-actions">
+      <span id="imapsync-status" class="pill"><span class="dot"></span><span class="txt">imapsync: ...</span></span>
+      <button class="btn secondary" id="btn-help"><i class="ti ti-help"></i> Help</button>
+      <button class="btn" id="btn-go-run"><i class="ti ti-player-play"></i> Start migration</button>
+    </div>
+  </div>
+
+  <div class="app-content">
+
+    <!-- DASHBOARD -->
+    <section class="page active" id="page-dashboard">
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total accounts</div>
+          <div class="stat-value" id="m-total">0</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Succeeded</div>
+          <div class="stat-value" id="m-done">0</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-label">In progress</div>
+          <div class="stat-value" id="m-running">0</div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-label">Errors</div>
+          <div class="stat-value" id="m-error">0</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Configured servers</h2>
+          <div class="panel-actions">
+            <button class="btn secondary" id="btn-dash-test"><i class="ti ti-plug-connected"></i> Test</button>
+            <button class="btn secondary" data-goto="servers"><i class="ti ti-edit"></i> Edit</button>
+          </div>
+        </div>
+        <div class="servers-preview">
+          <div class="server-block">
+            <div class="sb-label">Source (old)</div>
+            <div class="sb-row">
+              <div class="sb-key">Host</div>
+              <div class="sb-val" id="dash-src-host">—</div>
+            </div>
+            <div class="sb-row">
+              <div class="sb-key">Port</div>
+              <div class="sb-val" id="dash-src-port">—</div>
+            </div>
+            <div class="sb-row">
+              <div class="sb-key">Auth</div>
+              <div class="sb-val" id="dash-src-auth">—</div>
+            </div>
+          </div>
+          <div class="arrow-between"><i class="ti ti-arrow-right"></i></div>
+          <div class="server-block">
+            <div class="sb-label">Destination (new)</div>
+            <div class="sb-row">
+              <div class="sb-key">Host</div>
+              <div class="sb-val" id="dash-dst-host">—</div>
+            </div>
+            <div class="sb-row">
+              <div class="sb-key">Port</div>
+              <div class="sb-val" id="dash-dst-port">—</div>
+            </div>
+            <div class="sb-row">
+              <div class="sb-key">Auth</div>
+              <div class="sb-val" id="dash-dst-auth">—</div>
+            </div>
+          </div>
+        </div>
+        <div id="dash-test-result" class="hidden"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Accounts — ongoing migration</h2>
+          <div class="panel-actions">
+            <span class="muted" id="last-refresh" style="font-size:12px"></span>
+            <button class="btn secondary" id="btn-relaunch-errors"><i class="ti ti-refresh"></i> Retry errors</button>
+            <button class="btn secondary" data-goto="accounts"><i class="ti ti-file-import"></i> Import CSV</button>
+            <button class="btn danger" id="btn-stop-all"><i class="ti ti-player-stop"></i> Stop all</button>
+          </div>
+        </div>
+
+        <div class="subtabs" id="dash-subtabs">
+          <button class="subtab active" data-filter="all">All <span class="count" id="sub-count-all">(0)</span></button>
+          <button class="subtab" data-filter="running">In progress <span class="count" id="sub-count-running">(0)</span></button>
+          <button class="subtab" data-filter="error">Errors <span class="count" id="sub-count-error">(0)</span></button>
+          <button class="subtab" data-filter="done">Succeeded <span class="count" id="sub-count-done">(0)</span></button>
+        </div>
+
+        <table>
+          <thead><tr>
+            <th>Source account</th>
+            <th>Destination account</th>
+            <th>Progress</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr></thead>
+          <tbody id="dashboard-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SERVERS -->
+    <section class="page" id="page-servers">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>IMAP servers configuration</h2>
+          <div class="panel-actions">
+            <button class="btn secondary" id="btn-test-config"><i class="ti ti-plug-connected"></i> Test connection</button>
+            <button class="btn" id="btn-save-config"><i class="ti ti-device-floppy"></i> Save</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <h3>Source (host1)</h3>
+            <label>Host</label>
+            <input type="text" id="src-host" placeholder="imap.old.com">
+            <label>Port</label>
+            <input type="number" id="src-port" value="993">
+            <div class="checkbox-row"><input type="checkbox" id="src-ssl" checked><label for="src-ssl">SSL/TLS</label></div>
+            <label>Authentication method</label>
+            <select id="src-auth">
+              <option value="AUTO">Auto</option>
+              <option value="LOGIN">LOGIN</option>
+              <option value="PLAIN">PLAIN</option>
+            </select>
+          </div>
+          <div>
+            <h3>Destination (host2)</h3>
+            <label>Host</label>
+            <input type="text" id="dst-host" placeholder="imap.new.com">
+            <label>Port</label>
+            <input type="number" id="dst-port" value="993">
+            <div class="checkbox-row"><input type="checkbox" id="dst-ssl" checked><label for="dst-ssl">SSL/TLS</label></div>
+            <label>Authentication method</label>
+            <select id="dst-auth">
+              <option value="AUTO">Auto</option>
+              <option value="LOGIN">LOGIN</option>
+              <option value="PLAIN">PLAIN</option>
+            </select>
+          </div>
+        </div>
+        <div id="test-result" class="hidden"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Optional test with an account</h2>
+        </div>
+        <p class="help" style="margin-bottom:12px">You can test the connection + authentication with a real account.</p>
+        <div class="grid-2">
+          <div>
+            <label>Source user</label>
+            <input type="text" id="test-user1" placeholder="user@old.com">
+            <label>Source password</label>
+            <input type="password" id="test-pwd1">
+          </div>
+          <div>
+            <label>Destination user</label>
+            <input type="text" id="test-user2" placeholder="user@new.com">
+            <label>Destination password</label>
+            <input type="password" id="test-pwd2">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACCOUNTS -->
+    <section class="page" id="page-accounts">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Accounts to migrate <span class="muted" id="acc-count" style="font-size:13px; font-weight:400; margin-left:8px"></span></h2>
+          <div class="panel-actions">
+            <button class="btn secondary" id="btn-toggle-add"><i class="ti ti-plus"></i> Add</button>
+            <button class="btn secondary" id="btn-toggle-import"><i class="ti ti-file-import"></i> Import CSV</button>
+            <button class="btn danger" id="btn-clear-accounts"><i class="ti ti-trash"></i> Clear list</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="acc-search" placeholder="Search an account...">
+        </div>
+
+        <div id="add-acc" class="hidden" style="background:var(--bg-3); border:1px solid var(--border-2); border-radius:10px; padding:18px; margin-bottom:14px">
+          <h3 style="margin-top:0">New account</h3>
+          <div class="grid-2">
+            <div>
+              <label>Source user</label>
+              <input type="text" id="new-user1">
+              <label>Source password</label>
+              <input type="password" id="new-pwd1">
+            </div>
+            <div>
+              <label>Destination user</label>
+              <input type="text" id="new-user2">
+              <label>Destination password (empty = same as source)</label>
+              <input type="password" id="new-pwd2">
+            </div>
+          </div>
+          <div style="margin-top:14px">
+            <button class="btn" id="btn-add-account">Add account</button>
+          </div>
+        </div>
+
+        <div id="import-block" class="hidden" style="background:var(--bg-3); border:1px solid var(--border-2); border-radius:10px; padding:18px; margin-bottom:14px">
+          <h3 style="margin-top:0">Import CSV</h3>
+          <div class="help">Expected format (one line per account):<br>
+            <code>user1@old.com,user1@new.com,Password[,DestPassword]</code>
+          </div>
+          <div class="file-drop">
+            <div>Drop a CSV file or pick one:</div>
+            <input type="file" id="csv-file" accept=".csv,.txt">
+          </div>
+          <label>Or paste the content</label>
+          <textarea id="csv-text" rows="6" placeholder="user1@a.com,user1@b.com,pass1"></textarea>
+          <div class="checkbox-row">
+            <input type="checkbox" id="csv-replace">
+            <label for="csv-replace">Replace existing list</label>
+          </div>
+          <button class="btn" id="btn-import-csv">Import</button>
+        </div>
+
+        <table>
+          <thead><tr>
+            <th>Source</th><th>Destination</th><th>Password</th><th>Dest password</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="accounts-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- RUN -->
+    <section class="page" id="page-run">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Migration options</h2>
+        </div>
+        <div class="grid-2">
+          <div>
+            <div class="checkbox-row"><input type="checkbox" id="opt-dry"><label for="opt-dry"><strong>Simulation mode (--dry)</strong> — no writes</label></div>
+            <div class="checkbox-row"><input type="checkbox" id="opt-automap" checked><label for="opt-automap">--automap (auto folder mapping)</label></div>
+            <div class="checkbox-row"><input type="checkbox" id="opt-skipdup" checked><label for="opt-skipdup">--skipcrossduplicates (skip duplicates)</label></div>
+            <div class="checkbox-row"><input type="checkbox" id="opt-delete2"><label for="opt-delete2" style="color:var(--red)">--delete2 (delete on destination what doesn't exist on source)</label></div>
+          </div>
+          <div>
+            <label>Parallel jobs (1 to 5)</label>
+            <input type="number" id="opt-parallel" min="1" max="5" value="3">
+            <label>Exclude folders (regex)</label>
+            <input type="text" id="opt-exclude" placeholder="Trash|Spam|Junk">
+            <label>Bandwidth limit (bytes/s, 0 = unlimited)</label>
+            <input type="number" id="opt-bwlimit" value="0">
+          </div>
+        </div>
+        <div style="margin-top:22px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+          <button class="btn green" id="btn-start-real"><i class="ti ti-rocket"></i> Start migration</button>
+          <button class="btn secondary" id="btn-start-dry"><i class="ti ti-flask"></i> Simulation only</button>
+          <button class="btn danger" id="btn-stop-all-2"><i class="ti ti-player-stop"></i> Stop all</button>
+          <span class="muted" id="run-feedback" style="margin-left:auto"></span>
+        </div>
+        <div class="help" style="margin-top:14px">Accounts run in parallel within the configured limit. Idempotency via <code>--skipcrossduplicates --useheader Message-Id</code>.</div>
+      </div>
+    </section>
+
+    <!-- LOGS -->
+    <section class="page" id="page-logs">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Migration logs</h2>
+          <div class="panel-actions">
+            <button class="btn secondary" id="btn-log-refresh"><i class="ti ti-refresh"></i> Refresh</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <select id="log-user" style="min-width:280px"><option value="">— Choose an account —</option></select>
+          <div class="checkbox-row" style="margin:0">
+            <input type="checkbox" id="log-only-err">
+            <label for="log-only-err">Errors only</label>
+          </div>
+        </div>
+        <div id="log-content" class="log-view">Select an account to display its log.</div>
+      </div>
+    </section>
+
+    <!-- REPORT -->
+    <section class="page" id="page-report">
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total</div>
+          <div class="stat-value" id="r-total">0</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Succeeded</div>
+          <div class="stat-value" id="r-done">0</div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-label">Errors</div>
+          <div class="stat-value" id="r-error">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Pending</div>
+          <div class="stat-value" id="r-wait">0</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Final report</h2>
+          <div class="panel-actions">
+            <button class="btn secondary" id="btn-report-refresh"><i class="ti ti-refresh"></i> Refresh</button>
+            <a class="btn" href="/api/report?format=csv" download><i class="ti ti-download"></i> Export CSV</a>
+          </div>
+        </div>
+        <h3>Failed accounts</h3>
+        <table>
+          <thead><tr><th>Source</th><th>Destination</th><th>Error message</th><th>Code</th></tr></thead>
+          <tbody id="report-errors"></tbody>
+        </table>
+        <h3 style="margin-top:24px">All accounts</h3>
+        <table>
+          <thead><tr><th>Source</th><th>Destination</th><th>Status</th><th>Messages</th><th>Started</th><th>Finished</th></tr></thead>
+          <tbody id="report-all"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Settings</h2>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>Version</label>
+            <div class="sb-val">IMAP Migrator v1.0</div>
+            <label>Engine</label>
+            <div class="sb-val">imapsync</div>
+          </div>
+          <div>
+            <label>imapsync status</label>
+            <div class="sb-val" id="setting-imapsync-status">—</div>
+            <label>Data folder</label>
+            <div class="sb-val">/data</div>
+          </div>
+        </div>
+        <p class="help" style="margin-top:18px">Data (configuration, accounts, logs, jobs) is stored in the folder mounted on <code>/data</code> in the container.</p>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<!-- HELP MODAL -->
+<div id="help-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h2><i class="ti ti-help"></i> Help</h2>
+    <p><strong>IMAP Migrator</strong> is a graphical wrapper around <code>imapsync</code> to migrate mailboxes from one IMAP server to another.</p>
+    <p>Recommended steps:</p>
+    <p>1. Configure the source/destination servers in <strong>Servers</strong>.<br>
+    2. Add or import your accounts in <strong>Accounts</strong>.<br>
+    3. Set the options then <strong>Run</strong>.<br>
+    4. Track progress on the <strong>Dashboard</strong>.<br>
+    5. Check the details in <strong>Logs</strong> or <strong>Report</strong>.</p>
+    <p>imapsync documentation: <a href="https://imapsync.lamiral.info/" target="_blank" style="color:var(--accent)">imapsync.lamiral.info</a></p>
+    <div class="modal-actions">
+      <button class="btn" id="btn-help-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+
+</body>
+</html>
