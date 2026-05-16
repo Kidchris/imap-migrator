@@ -115,3 +115,4 @@ PRs are welcome. For substantial changes, please open an issue first to discuss 
 
 - [Gilles Lamiral](https://imapsync.lamiral.info/) — author of `imapsync`
 - [Tabler Icons](https://tabler.io/icons) — UI iconography
+- [Claude](https://claude.com/claude-code) (Anthropic) — pair-programming contributor
