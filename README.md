@@ -29,7 +29,7 @@
 ## Quick start
 
 ```bash
-git clone https://github.com/<your-user>/imap-migrator.git
+git clone https://github.com/Kidchris/imap-migrator.git
 cd imap-migrator
 docker compose up --build
 # open http://localhost:5000
